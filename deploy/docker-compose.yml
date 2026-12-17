@@ -1,0 +1,162 @@
+# Despliegue en AWS (EC2): MySQL + 6 microservicios + frontend (nginx). Se usa con el archivo .env (ver .env.example)
+# (MySQL queda en el puerto 3307 del PC para no chocar con el MySQL de XAMPP en 3306)
+services:
+  mysql:
+    image: mysql:8.4
+    container_name: vet-mysql
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - vet-mysql-data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-p${DB_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ms-usuarios:
+    build: ./backend/ms-usuarios
+    container_name: vet-ms-usuarios
+    restart: unless-stopped
+    ports:
+      - "8081:8081"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      DB_URL: jdbc:mysql://mysql:3306/vet_usuarios?createDatabaseIfNotExist=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ORIGINS: http://${PUBLIC_HOST}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-admin@sanmarcos.cl}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-Admin12345}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  ms-pacientes:
+    build: ./backend/ms-pacientes
+    container_name: vet-ms-pacientes
+    restart: unless-stopped
+    ports:
+      - "8082:8082"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      DB_URL: jdbc:mysql://mysql:3306/vet_pacientes?createDatabaseIfNotExist=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ORIGINS: http://${PUBLIC_HOST}
+    depends_on:
+      mysql:
+        condition: service_healthy
+
+  ms-citas:
+    build: ./backend/ms-citas
+    container_name: vet-ms-citas
+    restart: unless-stopped
+    ports:
+      - "8083:8083"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      DB_URL: jdbc:mysql://mysql:3306/vet_citas?createDatabaseIfNotExist=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ORIGINS: http://${PUBLIC_HOST}
+      PACIENTES_URL: http://ms-pacientes:8082
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-pacientes:
+        condition: service_started
+
+  ms-atenciones:
+    build: ./backend/ms-atenciones
+    container_name: vet-ms-atenciones
+    restart: unless-stopped
+    ports:
+      - "8084:8084"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      DB_URL: jdbc:mysql://mysql:3306/vet_atenciones?createDatabaseIfNotExist=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ORIGINS: http://${PUBLIC_HOST}
+      PACIENTES_URL: http://ms-pacientes:8082
+      CITAS_URL: http://ms-citas:8083
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-pacientes:
+        condition: service_started
+      ms-citas:
+        condition: service_started
+
+  ms-notificaciones:
+    build: ./backend/ms-notificaciones
+    container_name: vet-ms-notificaciones
+    restart: unless-stopped
+    ports:
+      - "8085:8085"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      DB_URL: jdbc:mysql://mysql:3306/vet_notificaciones?createDatabaseIfNotExist=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ORIGINS: http://${PUBLIC_HOST}
+      PACIENTES_URL: http://ms-pacientes:8082
+      CITAS_URL: http://ms-citas:8083
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-pacientes:
+        condition: service_started
+      ms-citas:
+        condition: service_started
+
+  ms-reportes:
+    build: ./backend/ms-reportes
+    container_name: vet-ms-reportes
+    restart: unless-stopped
+    ports:
+      - "8086:8086"
+    environment:
+      JAVA_TOOL_OPTIONS: -Xmx300m
+      DB_URL: jdbc:mysql://mysql:3306/vet_reportes?createDatabaseIfNotExist=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD}
+      JWT_SECRET: ${JWT_SECRET}
+      CORS_ORIGINS: http://${PUBLIC_HOST}
+      PACIENTES_URL: http://ms-pacientes:8082
+      CITAS_URL: http://ms-citas:8083
+      ATENCIONES_URL: http://ms-atenciones:8084
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-pacientes:
+        condition: service_started
+      ms-citas:
+        condition: service_started
+      ms-atenciones:
+        condition: service_started
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_USUARIOS: http://${PUBLIC_HOST}:8081
+        VITE_API_PACIENTES: http://${PUBLIC_HOST}:8082
+        VITE_API_CITAS: http://${PUBLIC_HOST}:8083
+        VITE_API_ATENCIONES: http://${PUBLIC_HOST}:8084
+        VITE_API_NOTIFICACIONES: http://${PUBLIC_HOST}:8085
+        VITE_API_REPORTES: http://${PUBLIC_HOST}:8086
+    container_name: vet-frontend
+    restart: unless-stopped
+    ports:
+      - "80:80"
+
+volumes:
+  vet-mysql-data:
