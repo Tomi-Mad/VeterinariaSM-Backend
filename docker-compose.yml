@@ -1,4 +1,4 @@
-# Levanta MySQL + los 3 microservicios:   docker compose up --build
+# Levanta MySQL + los 6 microservicios:   docker compose up --build
 # (MySQL queda en el puerto 3307 del PC para no chocar con el MySQL de XAMPP en 3306)
 services:
   mysql:
@@ -64,6 +64,72 @@ services:
       mysql:
         condition: service_healthy
       ms-pacientes:
+        condition: service_started
+
+  ms-atenciones:
+    build: ./ms-atenciones
+    container_name: vet-ms-atenciones
+    ports:
+      - "8084:8084"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/vet_atenciones?createDatabaseIfNotExist=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-vetroot123}
+      JWT_SECRET: ${JWT_SECRET:-veterinaria-san-marcos-clave-secreta-de-desarrollo-cambiar-en-produccion}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      PACIENTES_URL: http://ms-pacientes:8082
+      CITAS_URL: http://ms-citas:8083
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-pacientes:
+        condition: service_started
+      ms-citas:
+        condition: service_started
+
+  ms-notificaciones:
+    build: ./ms-notificaciones
+    container_name: vet-ms-notificaciones
+    ports:
+      - "8085:8085"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/vet_notificaciones?createDatabaseIfNotExist=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-vetroot123}
+      JWT_SECRET: ${JWT_SECRET:-veterinaria-san-marcos-clave-secreta-de-desarrollo-cambiar-en-produccion}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      PACIENTES_URL: http://ms-pacientes:8082
+      CITAS_URL: http://ms-citas:8083
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-pacientes:
+        condition: service_started
+      ms-citas:
+        condition: service_started
+
+  ms-reportes:
+    build: ./ms-reportes
+    container_name: vet-ms-reportes
+    ports:
+      - "8086:8086"
+    environment:
+      DB_URL: jdbc:mysql://mysql:3306/vet_reportes?createDatabaseIfNotExist=true&serverTimezone=America/Santiago
+      DB_USER: root
+      DB_PASSWORD: ${DB_PASSWORD:-vetroot123}
+      JWT_SECRET: ${JWT_SECRET:-veterinaria-san-marcos-clave-secreta-de-desarrollo-cambiar-en-produccion}
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:5173,http://localhost:3000}
+      PACIENTES_URL: http://ms-pacientes:8082
+      CITAS_URL: http://ms-citas:8083
+      ATENCIONES_URL: http://ms-atenciones:8084
+    depends_on:
+      mysql:
+        condition: service_healthy
+      ms-pacientes:
+        condition: service_started
+      ms-citas:
+        condition: service_started
+      ms-atenciones:
         condition: service_started
 
 volumes:
